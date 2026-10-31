@@ -36,6 +36,15 @@ if (empty($conf) || ! is_object($conf)) {
 
 $langs->load("ticket");
 
+// Hook to allow an external module to replace this page
+$hookmanager->initHooks(array('sellyoursaas-myaccountsupport'));
+$parameters = array('mythirdpartyaccount' => $mythirdpartyaccount);
+$reshook = $hookmanager->executeHooks('printSupportContent', $parameters, $mythirdpartyaccount, $action);
+if ($reshook > 0) {
+	print $hookmanager->resPrint;
+	return;
+}
+
 ?>
 <!-- BEGIN PHP TEMPLATE support.tpl.php -->
 <?php
