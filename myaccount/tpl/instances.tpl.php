@@ -782,6 +782,13 @@ if (count($listofcontractid) == 0) {				// If all contracts were removed
 			print '</div>';
 		}
 
+		// Hook to let external modules add resource boxes for this instance (services included in the plan)
+		$parameters = array('contract' => $contract, 'statuslabel' => $statuslabel);
+		$reshook = $hookmanager->executeHooks('printMoreInstanceResources', $parameters, $mythirdpartyaccount, $action);
+		if ($reshook >= 0) {
+			print $hookmanager->resPrint;
+		}
+
 		// Add new option box
 		if ($statuslabel != 'processing' && $statuslabel != 'undeployed') {
 			print '<a id="switchoptionpanel_'.$id.'" class="switchoptionpanel" href="#">';
