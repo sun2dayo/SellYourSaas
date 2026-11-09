@@ -783,6 +783,7 @@ if (count($listofcontractid) == 0) {				// If all contracts were removed
 		}
 
 		// Hook to let external modules add resource boxes for this instance (services included in the plan)
+		$hookmanager->initHooks(array('sellyoursaas-myaccountinstances'));
 		$parameters = array('contract' => $contract, 'statuslabel' => $statuslabel);
 		$reshook = $hookmanager->executeHooks('printMoreInstanceResources', $parameters, $mythirdpartyaccount, $action);
 		if ($reshook >= 0) {
