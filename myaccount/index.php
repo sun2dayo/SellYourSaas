@@ -4038,6 +4038,15 @@ if (! empty($mode)) {
 	$fullpath = dol_buildpath("/sellyoursaas/myaccount/tpl/".$mode.".tpl.php");
 	if (file_exists($fullpath)) {
 		include $fullpath;
+	} else {
+		// Mode unknown to SellYourSaas: an external module may provide the page (context sellyoursaas-myaccountcustommode).
+		// The module must check itself that the logged thirdparty ($mythirdpartyaccount) is allowed to see it.
+		$hookmanager->initHooks(array('sellyoursaas-myaccountcustommode'));
+		$parameters = array('mode' => $mode);
+		$reshook = $hookmanager->executeHooks('printCustomModeContent', $parameters, $mythirdpartyaccount, $action);
+		if ($reshook >= 0 && !empty($hookmanager->resPrint)) {
+			print $hookmanager->resPrint;
+		}
 	}
 }
 
