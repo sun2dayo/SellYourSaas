@@ -19,5 +19,6 @@ Regras:
 | Hook `printSupportContent` | myaccount/tpl/support.tpl.php | Um módulo pode substituir a página Suporte; sem módulo, a página não muda | Pull request ao upstream |
 | Chave SSH no deployall | scripts/action_deploy_undeploy.sh | Backups das instâncias a partir do master | Avaliar `SELLYOURSAAS_PUBLIC_KEY` + `recreateauthorizedkeys` |
 | Hook `printMoreInstanceResources` | myaccount/tpl/instances.tpl.php | Contexto `sellyoursaas-myaccountinstances`: modulos externos acrescentam caixas no separador "Recursos e opcoes" de cada instancia (servicos incluidos no plano, ex.: Email marketing do dolisyssaas) | Generico, candidato a pull request upstream |
+| Valor das faturas na moeda da fatura | myaccount/tpl/billing.tpl.php | Com o modulo de multimoeda, uma fatura emitida noutra moeda (ex.: dobras) mostra o valor nessa moeda e, por baixo, o valor na moeda da empresa. Sem multimoeda ou com faturas na moeda da empresa, nada muda | Generico, candidato a pull request upstream |
 
 Base: `7e230b3c` (versão instalada em 24/10/2026). Tag inicial: `dolisys-2026.10.0`, idêntica ao código em produção nos dois servidores.

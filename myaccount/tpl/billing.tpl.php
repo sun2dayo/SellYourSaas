@@ -252,7 +252,13 @@ if (count($listofcontractid) > 0) {
 					            <div class="col-6 col-md-2">
 									';
 				print ((empty($invoice->dispute_status) || $invoice->dispute_status == 9)  ? '' : '<strike>');
-				print price(price2num($invoice->total_ttc), 1, $langs, 0, 0, getDolGlobalString('MAIN_MAX_DECIMALS_TOT'), $conf->currency);
+				if (isModEnabled('multicurrency') && !empty($invoice->multicurrency_code) && $invoice->multicurrency_code != $conf->currency) {
+					// Invoice issued in a foreign currency: show its own amount, then the amount in the company currency
+					print price(price2num($invoice->multicurrency_total_ttc), 1, $langs, 0, 0, getDolGlobalString('MAIN_MAX_DECIMALS_TOT'), $invoice->multicurrency_code);
+					print '<br><span class="opacitymedium small">'.price(price2num($invoice->total_ttc), 1, $langs, 0, 0, getDolGlobalString('MAIN_MAX_DECIMALS_TOT'), $conf->currency).'</span>';
+				} else {
+					print price(price2num($invoice->total_ttc), 1, $langs, 0, 0, getDolGlobalString('MAIN_MAX_DECIMALS_TOT'), $conf->currency);
+				}
 				print ((empty($invoice->dispute_status) || $invoice->dispute_status == 9) ? '' : '</strike>');
 
 				print '
