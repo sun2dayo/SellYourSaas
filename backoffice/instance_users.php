@@ -67,6 +67,7 @@ require_once DOL_DOCUMENT_ROOT."/core/class/html.formcompany.class.php";
 dol_include_once("/sellyoursaas/core/lib/sellyoursaas.lib.php");
 dol_include_once("/sellyoursaas/class/sellyoursaascontract.class.php");
 dol_include_once('/sellyoursaas/class/packages.class.php');
+dol_include_once('/sellyoursaas/class/sellyoursaasinstanceusers.class.php');
 
 $langs->loadLangs(array("admin","companies","users","contracts","other","commercial","sellyoursaas@sellyoursaas"));
 
@@ -213,322 +214,50 @@ if (empty($reshook)) {
 	include DOL_DOCUMENT_ROOT.'/core/actions_changeselectedfields.inc.php';
 
 	if ($action == "createsupportuser") {
-		$newdb = getDoliDBInstance($type_db, $hostname_db, $username_db, $password_db, $database_db, $port_db);
-		$newdb->prefix_db = $prefix_db;
-
-		if (is_object($newdb) && $newdb->connected) {
-			// Get login and password for support
-			$loginforsupport = getDolGlobalString('SELLYOURSAAS_LOGIN_FOR_SUPPORT');
-
-			$password = getDolGlobalString('SELLYOURSAAS_SUPPORT_DEFAULT_PASSWORD');
-			if (empty($password)) {
-				require_once DOL_DOCUMENT_ROOT."/core/lib/security2.lib.php";
-				$password = getRandomPassword(false);
-			}
-			$password_crypted_for_remote = '';
-
-
-			$fordolibarr = 1;
-			if (preg_match('/glpi.*\.cloud/', $object->ref_customer)) {
-				$fordolibarr = 0;
-				$forglpi = 1;
-			}
-
-
-			if ($fordolibarr) {
-				// Save setup and init env to have dol_hash ok for target instance
-				$savMAIN_SECURITY_HASH_ALGO = getDolGlobalString('MAIN_SECURITY_HASH_ALGO');
-				$savMAIN_SECURITY_SALT = getDolGlobalString('MAIN_SECURITY_SALT');
-
-				// Get setup of remote
-				$sql="SELECT value FROM ".$prefix_db."const WHERE name = 'MAIN_SECURITY_HASH_ALGO' ORDER BY entity LIMIT 1";
-				$resql=$newdb->query($sql);
-				if ($resql) {
-					$obj = $newdb->fetch_object($resql);
-					if ($obj) {
-						$conf->global->MAIN_SECURITY_HASH_ALGO = $obj->value;
-					}
-				} else {
-					setEventMessages("Failed to get remote MAIN_SECURITY_HASH_ALGO", null, 'warnings');
-				}
-				$sql="SELECT value FROM ".$prefix_db."const WHERE name = 'MAIN_SECURITY_SALT' ORDER BY entity LIMIT 1";
-				$resql=$newdb->query($sql);
-				if ($resql) {
-					$obj = $newdb->fetch_object($resql);
-					if ($obj) {
-						$conf->global->MAIN_SECURITY_SALT = $obj->value;
-					}
-				} else {
-					setEventMessages("Failed to get remote MAIN_SECURITY_SALT", null, 'warnings');
-				}
-
-				// Calculate hash using remote setup
-				$password_crypted_for_remote = dol_hash($password);
-
-				// Restore current setup
-				$conf->global->MAIN_SECURITY_HASH_ALGO = $savMAIN_SECURITY_HASH_ALGO;
-				$conf->global->MAIN_SECURITY_SALT = $savMAIN_SECURITY_SALT;
-			}
-
-
-			// Set language to use for notes on the user we will create.
-			$newlangs = new Translate('', $conf);
-			$object->fetch_thirdparty();
-			$newlangs->setDefaultLang($object->thirdparty->default_lang);
-			$newlangs->load("sellyoursaas@sellyoursaas");
-
-			$private_note = $newlangs->trans("NoteForSupportUser");
-			$emailsupport = getDolGlobalString('SELLYOURSAAS_MAIN_EMAIL');
-			$signature = '--<br>Support team';
-
-			if ($fordolibarr) {
-				$sql = "INSERT INTO ".$prefix_db."user(login, lastname, admin, pass, pass_crypted, entity, datec, email, signature, api_key, note_private)";
-				$sql .= " VALUES('".$newdb->escape($loginforsupport)."', '".$newdb->escape($loginforsupport)."', 1,";
-				$sql .= " null,";
-				$sql .= " '".$newdb->escape($password_crypted_for_remote)."', ";
-				$sql .= " 0, '".$newdb->idate(dol_now())."', '".$newdb->escape($emailsupport)."', '".$newdb->escape($signature)."', ";
-				$sql .= " '".$newdb->escape(dolEncrypt($password, '', '', 'dolibarr'))."', '".$newdb->escape($private_note)."')";
-				$resql=$newdb->query($sql);
-				if (! $resql) {
-					if ($newdb->lasterrno() != 'DB_ERROR_RECORD_ALREADY_EXISTS') {
-						// On old dolibarr version, note_private did not exist
-						$sql = "INSERT INTO ".$prefix_db."user(login, lastname, admin, pass, pass_crypted, entity, datec, email, signature, api_key)";
-						$sql .= " VALUES('".$newdb->escape($loginforsupport)."', '".$newdb->escape($loginforsupport)."', 1,";
-						$sql .= " null,";
-						$sql .= " '".$newdb->escape($password_crypted_for_remote)."', ";
-						$sql .= " 0, '".$newdb->idate(dol_now())."', '".$newdb->escape($emailsupport)."', '".$newdb->escape($signature)."', ";
-						$sql .= " '".$newdb->escape(dolEncrypt($password, '', '', 'dolibarr'))."')";
-						$resql=$newdb->query($sql);
-						if (! $resql) {
-							if ($newdb->lasterrno() != 'DB_ERROR_RECORD_ALREADY_EXISTS') {
-								dol_print_error($newdb);
-							}
-						}
-					} else {
-						setEventMessages("ErrorRecordAlreadyExists", null, 'errors');
-					}
-				}
-
-				$idofcreateduser = $newdb->last_insert_id($prefix_db.'user');
-			} elseif ($forglpi) {
-				$sql = "INSERT INTO glpi_users(name, password, authtype, date_mod, password_last_update, is_active)";
-				$sql .= " VALUES('".$newdb->escape($loginforsupport)."',";
-				$sql .= " MD5('".$newdb->escape($password)."'),";
-				//$sql .= " '".$newdb->escape($password_crypted_for_remote)."', ";
-				$sql .= " 1,";
-				$sql .= " '".$newdb->idate(dol_now())."', ";
-				$sql .= " '".$newdb->idate(dol_now())."', ";
-				$sql .= " 1";
-				$sql .= ")";
-				$resql=$newdb->query($sql);
-				if (! $resql) {
-					if ($newdb->lasterrno() != 'DB_ERROR_RECORD_ALREADY_EXISTS') {
-						dol_print_error($newdb);
-					} else {
-						setEventMessages("ErrorRecordAlreadyExists", null, 'errors');
-					}
-				} else {
-					$insertedid = $newdb->last_insert_id('glpi_users', 'id');
-					if ($insertedid > 0) {
-						//$sql = "insert into glpi_profiles_users(users_id, profiles_id, entities_id, is_recursive) SELECT ".((int) $insertedid).", id, 0, 1 from glpi_profiles where interface = 'central'";
-						$sql = "insert into glpi_profiles_users(users_id, profiles_id, entities_id, is_recursive) VALUES(".((int) $insertedid).", 4, 0, 1)";
-						$resql=$newdb->query($sql);
-					}
-				}
-
-				$idofcreateduser = $newdb->last_insert_id($prefix_db.'user');
-			} else {
-				// TODO
-			}
-
-
-			// Add all permissions on support user
-			if ($fordolibarr) {
-				$edituser = new User($newdb);
-				$edituser->id = $idofcreateduser;
-				$edituser->entity = 0;
-
-				$resaddright = $edituser->addrights(0, 'allmodules', '', 0, 1);
-				if ($resaddright <= 0) {
-					setEventMessages('Failed to set all permissions : '.$edituser->error, $edituser->errors, 'warnings');
-				}
-			}
-
-			setEventMessages('Password for user <b>'.$loginforsupport.'</b> set to <b>'.$password.'</b>', null, 'warnings');
+		$tmpinstanceusers = new SellYourSaasInstanceUsers($db, $object);
+		$result = $tmpinstanceusers->createSupportUser();
+		setEventMessages('', $tmpinstanceusers->warnings, 'warnings');
+		if (is_array($result)) {
+			setEventMessages('Password for user <b>'.dol_escape_htmltag($result['login']).'</b> set to <b>'.dol_escape_htmltag($result['password']).'</b>', null, 'warnings');
 		} else {
-			setEventMessages($langs->trans("FailedToConnectMayBeOldInstance"), null, 'errors');
+			setEventMessages($tmpinstanceusers->error, null, 'errors');
 		}
 	}
 	if ($action == "deletesupportuser") {
-		$newdb = getDoliDBInstance($type_db, $hostname_db, $username_db, $password_db, $database_db, $port_db);
-
-		$parameters = array('newdb' => $newdb);
-		$reshook = $hookmanager->executeHooks('sellYourSaasDeleteSupportUser', $parameters, $object, $action);
-		if ($reshook < 0) {
-			setEventMessages($hookmanager->error, $hookmanager->errors, 'errors');
-		}
-
-		if (is_object($newdb) && $newdb->connected) {
-			$fordolibarr = 1;
-			if (preg_match('/glpi.*\.cloud/', $object->ref_customer)) {
-				$fordolibarr = 0;
-				$forglpi = 1;
-			}
-
-			if ($fordolibarr) {
-				$sql="DELETE FROM ".$prefix_db."user_rights where fk_user IN (SELECT rowid FROM ".$prefix_db."user WHERE login = '".$newdb->escape($conf->global->SELLYOURSAAS_LOGIN_FOR_SUPPORT)."')";
-				$resql=$newdb->query($sql);
-				if (! $resql) {
-					dol_print_error($newdb);
-				}
-
-				$sql="DELETE FROM ".$prefix_db."user WHERE login = '".$newdb->escape($conf->global->SELLYOURSAAS_LOGIN_FOR_SUPPORT)."'";
-				$resql=$newdb->query($sql);
-				if (! $resql) {
-					dol_print_error($newdb);
-				}
-			} elseif ($forglpi) {
-				$sql="DELETE FROM glpi_profiles_users WHERE users_id = (SELECT id FROM glpi_users WHERE name = '".$newdb->escape($conf->global->SELLYOURSAAS_LOGIN_FOR_SUPPORT)."')";
-				$resql=$newdb->query($sql);
-				if (! $resql) {
-					dol_print_error($newdb);
-				}
-
-				$sql="DELETE FROM glpi_users WHERE name = '".$newdb->escape($conf->global->SELLYOURSAAS_LOGIN_FOR_SUPPORT)."'";
-				$resql=$newdb->query($sql);
-				if (! $resql) {
-					dol_print_error($newdb);
-				}
-			}
-		} else {
-			setEventMessages($langs->trans("FailedToConnectMayBeOldInstance"), null, 'errors');
+		// The hook sellYourSaasDeleteSupportUser is called by deleteSupportUser()
+		$tmpinstanceusers = new SellYourSaasInstanceUsers($db, $object);
+		$result = $tmpinstanceusers->deleteSupportUser();
+		setEventMessages('', $tmpinstanceusers->warnings, 'warnings');
+		if ($result < 0) {
+			setEventMessages($tmpinstanceusers->error, null, 'errors');
 		}
 	}
 
 	if ($action == "disableuser") {
-		$newdb = getDoliDBInstance($type_db, $hostname_db, $username_db, $password_db, $database_db, $port_db);
-		if (is_object($newdb) && $newdb->connected) {
-			// TODO Set definition to disable a user into the package
-			$fordolibarr = 1;
-			if (preg_match('/glpi.*\.cloud/', $object->ref_customer)) {
-				$fordolibarr = 0;
-				$forglpi = 1;
-			}
-
-			if ($fordolibarr) {
-				$sql="UPDATE ".$prefix_db."user set statut=0 WHERE rowid = ".GETPOST('remoteid', 'int');
-			} elseif ($forglpi) {
-				$sql="UPDATE glpi_users set is_active = 0 WHERE rowid = ".GETPOST('remoteid', 'int');
-			}
-
-			$resql=$newdb->query($sql);
-			if (! $resql) {
-				dol_print_error($newdb);
-			} else {
-				setEventMessages("UserDisabled", null, 'mesgs');
-			}
+		$tmpinstanceusers = new SellYourSaasInstanceUsers($db, $object);
+		if ($tmpinstanceusers->setStatus(GETPOSTINT('remoteid'), 0) > 0) {
+			setEventMessages("UserDisabled", null, 'mesgs');
 		} else {
-			setEventMessages($langs->trans("FailedToConnectMayBeOldInstance"), null, 'errors');
+			setEventMessages($tmpinstanceusers->error, null, 'errors');
 		}
 	}
 	if ($action == "enableuser") {
-		$newdb = getDoliDBInstance($type_db, $hostname_db, $username_db, $password_db, $database_db, $port_db);
-		if (is_object($newdb) && $newdb->connected) {
-			// TODO Set definition to disable a user into the package
-			$fordolibarr = 1;
-			if (preg_match('/glpi.*\.cloud/', $object->ref_customer)) {
-				$fordolibarr = 0;
-				$forglpi = 1;
-			}
-
-			if ($fordolibarr) {
-				$sql="UPDATE ".$prefix_db."user set statut=1 WHERE rowid = ".GETPOST('remoteid', 'int');
-			} elseif ($forglpi) {
-				$sql="UPDATE glpi_users set is_active = 1 WHERE rowid = ".GETPOST('remoteid', 'int');
-			}
-
-			$resql=$newdb->query($sql);
-			if (! $resql) {
-				dol_print_error($newdb);
-			} else {
-				setEventMessages("UserEnabled", null, 'mesgs');
-			}
+		$tmpinstanceusers = new SellYourSaasInstanceUsers($db, $object);
+		if ($tmpinstanceusers->setStatus(GETPOSTINT('remoteid'), 1) > 0) {
+			setEventMessages("UserEnabled", null, 'mesgs');
 		} else {
-			setEventMessages($langs->trans("FailedToConnectMayBeOldInstance"), null, 'errors');
+			setEventMessages($tmpinstanceusers->error, null, 'errors');
 		}
 	}
 
 	if ($action == "confirm_resetpassword" && GETPOST('confirm') != 'no') {
-		$newdb = getDoliDBInstance($type_db, $hostname_db, $username_db, $password_db, $database_db, $port_db);
-		if (is_object($newdb) && $newdb->connected) {
-			$password=GETPOST('newpassword', 'none');
-
-			$fordolibarr = 1;
-			if (preg_match('/glpi.*\.cloud/', $object->ref_customer)) {
-				$fordolibarr = 0;
-				$forglpi = 1;
-			}
-
-
-			if ($fordolibarr) {
-				// Save setup and init env to have dol_hash ok for target instance
-				$savMAIN_SECURITY_HASH_ALGO = getDolGlobalString('MAIN_SECURITY_HASH_ALGO');
-				$savMAIN_SECURITY_SALT = getDolGlobalString('MAIN_SECURITY_SALT');
-
-				// Get setup of remote
-				$sql="SELECT value FROM ".$prefix_db."const WHERE name = 'MAIN_SECURITY_HASH_ALGO' ORDER BY entity LIMIT 1";
-				$resql=$newdb->query($sql);
-				if ($resql) {
-					$obj = $newdb->fetch_object($resql);
-					if ($obj) {
-						$conf->global->MAIN_SECURITY_HASH_ALGO = $obj->value;
-					}
-				} else {
-					setEventMessages("Failed to get remote MAIN_SECURITY_HASH_ALGO", null, 'warnings');
-				}
-				$sql="SELECT value FROM ".$prefix_db."const WHERE name = 'MAIN_SECURITY_SALT' ORDER BY entity LIMIT 1";
-				$resql=$newdb->query($sql);
-				if ($resql) {
-					$obj = $newdb->fetch_object($resql);
-					if ($obj) {
-						$conf->global->MAIN_SECURITY_SALT = $obj->value;
-					}
-				} else {
-					setEventMessages("Failed to get remote MAIN_SECURITY_SALT", null, 'warnings');
-				}
-
-				// Calculate hash using remote setup
-				$password_crypted_for_remote = dol_hash($password);
-
-				// Restore current setup
-				$conf->global->MAIN_SECURITY_HASH_ALGO = $savMAIN_SECURITY_HASH_ALGO;
-				$conf->global->MAIN_SECURITY_SALT = $savMAIN_SECURITY_SALT;
-			}
-
-			// TODO Set definition to update password of a userinto the package
-			if (!empty($tmppackage->sqlpasswordreset)) {
-				$substitutionarray = array(
-					'__NEWUSERPASSWORD__' => $newdb->escape($password),
-					'__NEWUSERPASSWORDCRYPTED__' => $newdb->escape($password_crypted_for_remote),
-					'__REMOTEUSERID__' =>(int) GETPOST('remoteid', 'int')
-				);
-				$sql = make_substitutions($tmppackage->sqlpasswordreset, $substitutionarray);
-			} else {
-				if ($fordolibarr) {
-					$sql="UPDATE ".$prefix_db."user set pass='".$newdb->escape($password)."', pass_crypted = '".$newdb->escape($password_crypted_for_remote)."' where rowid = ".((int) GETPOST('remoteid', 'int'));
-				} elseif ($forglpi) {
-					$sql="UPDATE glpi_users set password = MD5('".$newdb->escape($password)."') WHERE id = ".((int) GETPOST('remoteid', 'int'));
-				}
-			}
-
-			$resql=$newdb->query($sql);
-			if (! $resql) {
-				dol_print_error($newdb);
-			} else {
-				setEventMessages("PasswordModified", null, 'mesgs');
-			}
+		$tmpinstanceusers = new SellYourSaasInstanceUsers($db, $object);
+		$result = $tmpinstanceusers->resetPassword(GETPOSTINT('remoteid'), GETPOST('newpassword', 'none'), $tmppackage);
+		setEventMessages('', $tmpinstanceusers->warnings, 'warnings');
+		if ($result > 0) {
+			setEventMessages("PasswordModified", null, 'mesgs');
 		} else {
-			setEventMessages($langs->trans("FailedToConnectMayBeOldInstance"), null, 'errors');
+			setEventMessages($tmpinstanceusers->error, null, 'errors');
 		}
 	}
 
@@ -955,119 +684,15 @@ function print_user_table($newdb, $object)
 
 
 	if (is_object($newdb) && $newdb->connected) {
-		$fordolibarr = 1;
-		if (preg_match('/glpi.*\.cloud/', $object->ref_customer)) {
-			$fordolibarr = 0;
-			$forglpi = 1;
-		}
+		$tmpinstanceusers = new SellYourSaasInstanceUsers($db, $object);
+		$tmpinstanceusers->remotedb = $newdb;
+		$records = $tmpinstanceusers->fetchAll($search, $sortfield, $sortorder);
 
-		$sql = '';
-
-		// Get user/pass of all users in database
-		if ($fordolibarr) {
-			$sql = "SELECT rowid, login, lastname, firstname, admin, email, pass, pass_crypted, datec, tms as datem, datelastlogin, fk_soc, fk_socpeople, fk_member, entity, statut";
-			$sql .= " FROM ".$prefix_db."user";
-			$sql .= " WHERE 1 = 1";
-			$key = 'rowid';
-			if ($search[$key]) {
-				$sql .= natural_search($key, $search[$key], 1);
-			}
-			$key = 'login';
-			if ($search[$key]) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$key = 'lastname';
-			if ($search[$key]) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$key = 'firstname';
-			if ($search[$key]) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$key = 'admin';
-			if ($search[$key]) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$key = 'email';
-			if ($search[$key]) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$sql .= $newdb->order($sortfield, $sortorder);
-
-			$resql=$newdb->query($sql);
-			if (empty($resql)) {	// Alternative for Dolibarr 3.7-
-				$sql = "SELECT rowid, login, lastname as lastname, firstname, admin, email, pass, pass_crypted, datec, tms as datem, datelastlogin, fk_societe, fk_socpeople, fk_member, entity, statut";
-				$sql .= " FROM ".$prefix_db."user as t ";
-				$sql .= $newdb->order($sortfield, $sortorder);
-				$resql = $newdb->query($sql);
-				if (empty($resql)) {	// Alternative for Dolibarr 3.3-
-					$sql = "SELECT rowid, login, nom as lastname, prenom as firstname, admin, email, pass, pass_crypted, datec, tms as datem, datelastlogin, fk_societe, fk_socpeople, fk_member, entity, statut";
-					$sql .= " FROM ".$prefix_db."user as t";
-					$sql .= $newdb->order($sortfield, $sortorder);
-					$resql = $newdb->query($sql);
-				}
-			}
-		} elseif ($forglpi) {
-			$sql .= "SELECT gu.id AS rowid, gu.name as login, gu.realname as lastname, gu.firstname,";
-			$sql .= " GROUP_CONCAT(DISTINCT IF(gp.interface = 'central', 'central', NULL)) AS admin,";
-			$sql .= " GROUP_CONCAT(DISTINCT gue.email) AS email,";
-			$sql .= " '' as pass, gu.password as pass_crypted, gu.date_creation as datec, gu.date_mod as datem, gu.last_login AS datelastlogin, 0 as nu1, 0 as nu2, 0 as nu3, gu.entities_id as entity, gu.is_active as statut";
-			$sql .= " FROM glpi_users as gu LEFT JOIN glpi_profiles_users AS gpu ON gu.id = gpu.users_id";
-			$sql .= " LEFT JOIN glpi_profiles as gp ON gpu.profiles_id = gp.id LEFT JOIN glpi_useremails AS gue ON gue.users_id = gu.id";
-			$sql .= " WHERE gu.is_deleted = 0";
-			//$sql .= " GROUP BY rowid, login, realname, firstname, pass, pass_crypted, datec, datem, datelastlogin, nu1, nu2, nu3, entity, statut, admin;";
-			/*
-			$sql = "SELECT DISTINCT gu.id as rowid, gu.name as login, gu.realname as lastname, gu.firstname,";
-			$sql .= " gp.interface as admin, '' as pass, gu.password as pass_crypted, gu.date_creation as datec, gu.date_mod as datem, gu.last_login as datelastlogin, 0 as nu1, 0 as nu2, 0 as nu3, gu.entities_id as entity, gu.is_active as statut";
-			//$sql = "SELECT gu.id as rowid, gu.name as login, gu.realname as lastname, gu.firstname, CONCAT(gp.interface, ' (', gp.name,')') as admin, '' as pass, gu.password as pass_crypted, gu.date_creation as datec, gu.date_mod as datem, gu.last_login as datelastlogin, 0 as nu1, 0 as nu2, 0 as nu3, gu.entities_id as entity, gu.is_active as statut";
-			//$sql .= ", glpi_useremails.email as email";
-			$sql .= ", GROUP_CONCAT(glpi_useremails.email) as email";
-			$sql .= " FROM glpi_users as gu";
-			$sql .= " LEFT JOIN glpi_profiles_users as gpu ON gpu.users_id = gu.id";
-			$sql .= " LEFT JOIN glpi_useremails ON glpi_useremails.users_id = gu.id";
-			$sql .= " LEFT JOIN glpi_profiles as gp ON gpu.profiles_id = gp.id AND gp.interface = 'central'";
-			$sql .= " WHERE gu.id not in (select gu2.id from glpi_users as gu2 where gu2.is_deleted = 1)";
-			*/
-			$key = 'rowid';
-			if (isset($search[$key])) {
-				$sql .= natural_search($key, $search[$key], 1);
-			}
-			$key = 'login';
-			if (isset($search[$key])) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$key = 'lastname';
-			if (isset($search[$key])) {
-				$sql .= natural_search('realname', $search[$key], 0);
-			}
-			$key = 'firstname';
-			if (isset($search[$key])) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			$key = 'admin';
-			if (isset($search[$key])) {
-				//$sql .= natural_search('gp.interface', $search[$key], 0);
-				$sql .= natural_search('gp.interface', $search[$key], 0);
-			}
-			$key = 'email';
-			if (isset($search[$key])) {
-				$sql .= natural_search($key, $search[$key], 0);
-			}
-			//$sql .= " GROUP BY gu.id, gu.name, gu.realname, gu.firstname, admin, gp.interface, pass, gu.password, gu.date_creation, gu.date_mod, gu.last_login, nu1, nu2, nu3, gu.entities_id, gu.is_active";
-			$sql .= " GROUP BY rowid, login, realname, firstname, pass, pass_crypted, datec, datem, datelastlogin, nu1, nu2, nu3, entity, statut";
-
-			$sql .= $newdb->order($sortfield, $sortorder);
-		} else {
-			// Generic case
-		}
-
-		$resql=$newdb->query($sql);
-
-		if ($resql) {
-			$num=$newdb->num_rows($resql);
+		if (is_array($records)) {
+			$num = count($records);
 			$i=0;
 			while ($i < $num) {
-				$obj = $newdb->fetch_object($resql);
+				$obj = $records[$i];
 
 				global $object;
 				$url='https://'.$object->ref_customer.'?username='.urlencode($obj->login);
