@@ -255,7 +255,8 @@ class SellYourSaasInstanceUsers
 	 * Create the support user (SELLYOURSAAS_LOGIN_FOR_SUPPORT) on the instance, with all permissions
 	 *
 	 * @param	int		$dateendvalidity	If > 0, the user can no longer log in after this date (Dolibarr instances)
-	 * @return	array{id:int,login:string,password:string}|int	Login and clear password of the created user, <0 if KO (-3 = already exists)
+	 * @return	array{id:int,login:string,password:string}|int	Login and clear password of the created user, <0 if KO (-3 = already exists,
+	 *															-4 = end of validity could not be set, user removed)
 	 */
 	public function createSupportUser($dateendvalidity = 0)
 	{
@@ -300,7 +301,7 @@ class SellYourSaasInstanceUsers
 			$sql .= " null,";
 			$sql .= " '".$newdb->escape($password_crypted_for_remote)."', ";
 			$sql .= " 0, '".$newdb->idate(dol_now())."', '".$newdb->escape($emailsupport)."', '".$newdb->escape($signature)."', ";
-			$sql .= " '".$newdb->escape(dolEncrypt($password, '', '', 'dolibarr'))."', '".$newdb->escape($private_note)."')";
+			$sql .= " null, '".$newdb->escape($private_note)."')";	// no api_key derived from the password (it would be readable in the instance and in SQL logs)
 			$resql = $newdb->query($sql);
 			if (!$resql) {
 				if ($newdb->lasterrno() == 'DB_ERROR_RECORD_ALREADY_EXISTS') {
@@ -313,7 +314,7 @@ class SellYourSaasInstanceUsers
 				$sql .= " null,";
 				$sql .= " '".$newdb->escape($password_crypted_for_remote)."', ";
 				$sql .= " 0, '".$newdb->idate(dol_now())."', '".$newdb->escape($emailsupport)."', '".$newdb->escape($signature)."', ";
-				$sql .= " '".$newdb->escape(dolEncrypt($password, '', '', 'dolibarr'))."')";
+				$sql .= " null)";
 				$resql = $newdb->query($sql);
 				if (!$resql) {
 					if ($newdb->lasterrno() == 'DB_ERROR_RECORD_ALREADY_EXISTS') {
@@ -330,7 +331,11 @@ class SellYourSaasInstanceUsers
 			if ($dateendvalidity > 0 && $idofcreateduser > 0) {
 				$sql = "UPDATE ".$prefix_db."user SET dateendvalidity = '".$newdb->idate($dateendvalidity)."' WHERE rowid = ".((int) $idofcreateduser);
 				if (!$newdb->query($sql)) {
-					$this->warnings[] = 'Failed to set the end of validity of the support user: '.$newdb->lasterror();
+					// A support user without end of validity must not stay: remove it and report the error
+					$this->error = 'Failed to set the end of validity of the support user: '.$newdb->lasterror();
+					$newdb->query("DELETE FROM ".$prefix_db."user_rights WHERE fk_user = ".((int) $idofcreateduser));
+					$newdb->query("DELETE FROM ".$prefix_db."user WHERE rowid = ".((int) $idofcreateduser));
+					return -4;
 				}
 			}
 
@@ -345,7 +350,7 @@ class SellYourSaasInstanceUsers
 		} elseif ($this->apptype == 'glpi') {
 			$sql = "INSERT INTO glpi_users(name, password, authtype, date_mod, password_last_update, is_active)";
 			$sql .= " VALUES('".$newdb->escape($loginforsupport)."',";
-			$sql .= " MD5('".$newdb->escape($password)."'),";
+			$sql .= " '".$newdb->escape(md5($password))."',";
 			$sql .= " 1,";
 			$sql .= " '".$newdb->idate(dol_now())."', ";
 			$sql .= " '".$newdb->idate(dol_now())."', ";
@@ -497,15 +502,16 @@ class SellYourSaasInstanceUsers
 		// TODO Set definition to update password of a userinto the package
 		if (is_object($package) && !empty($package->sqlpasswordreset)) {
 			$substitutionarray = array(
-				'__NEWUSERPASSWORD__' => $newdb->escape($password),
+				// the clear password is not stored when the package template also sets the hash
+				'__NEWUSERPASSWORD__' => (strpos($package->sqlpasswordreset, '__NEWUSERPASSWORDCRYPTED__') !== false && $password_crypted_for_remote !== '' ? '' : $newdb->escape($password)),
 				'__NEWUSERPASSWORDCRYPTED__' => $newdb->escape($password_crypted_for_remote),
 				'__REMOTEUSERID__' => (int) $remoteid
 			);
 			$sql = make_substitutions($package->sqlpasswordreset, $substitutionarray);
 		} elseif ($this->apptype == 'dolibarr') {
-			$sql = "UPDATE ".$this->prefix_db."user set pass='".$newdb->escape($password)."', pass_crypted = '".$newdb->escape($password_crypted_for_remote)."' where rowid = ".((int) $remoteid);
+			$sql = "UPDATE ".$this->prefix_db."user set pass = NULL, pass_crypted = '".$newdb->escape($password_crypted_for_remote)."' where rowid = ".((int) $remoteid);
 		} else {
-			$sql = "UPDATE glpi_users set password = MD5('".$newdb->escape($password)."') WHERE id = ".((int) $remoteid);
+			$sql = "UPDATE glpi_users set password = '".$newdb->escape(md5($password))."' WHERE id = ".((int) $remoteid);
 		}
 		if (!$newdb->query($sql)) {
 			$this->error = $newdb->lasterror();
