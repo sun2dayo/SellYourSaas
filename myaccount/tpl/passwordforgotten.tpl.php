@@ -77,19 +77,9 @@ if (empty($head)) {
 	$head = '';
 }
 
-$favicon=getDomainFromURL($_SERVER['SERVER_NAME'], 0);
-if (! preg_match('/\.(png|jpg)$/', $favicon)) {
-	$favicon.='.png';
-}
-if (getDolGlobalString('MAIN_FAVICON_URL')) {
-	$favicon=getDolGlobalString('MAIN_FAVICON_URL');
-}
+$favicon=sellyoursaasGetFaviconUrl();
 if ($favicon) {
-	$href = 'img/'.$favicon;
-	if (preg_match('/^http/i', $favicon)) {
-		$href = $favicon;
-	}
-	$head.='<link rel="icon" href="'.$href.'">'."\n";
+	$head.='<link rel="icon" href="'.dol_escape_htmltag($favicon).'">'."\n";
 }
 
 if (empty($message)) {

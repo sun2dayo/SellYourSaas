@@ -72,9 +72,9 @@ if (! preg_match('/mainmenu=/', $php_self)) {
 
 // Javascript code on logon page only to detect user tz, dst_observed, dst_first, dst_second
 $arrayofjs=array(
-	'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(DOL_VERSION))
+	'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(sellyoursaasGetAssetVersion()))
 );
-$titleofpage=$langs->trans('Login').' @ '.$titletruedolibarrversion;	// $titletruedolibarrversion is defined by dol_loginfunction in security2.lib.php. We must keep the @, some tools use it to know it is login page and find true dolibarr version.
+$titleofpage=$langs->trans('Login');	// No version in the title of a public page
 
 $disablenofollow=1;
 if (! preg_match('/'.constant('DOL_APPLICATION_TITLE').'/', $titleofpage)) {
@@ -83,19 +83,9 @@ if (! preg_match('/'.constant('DOL_APPLICATION_TITLE').'/', $titleofpage)) {
 
 $head = '';
 
-$favicon=getDomainFromURL($_SERVER['SERVER_NAME'], 0);
-if (! preg_match('/\.(png|jpg)$/', $favicon)) {
-	$favicon.='.png';
-}
-if (getDolGlobalString('MAIN_FAVICON_URL')) {
-	$favicon=getDolGlobalString('MAIN_FAVICON_URL');
-}
+$favicon=sellyoursaasGetFaviconUrl();
 if ($favicon) {
-	$href = 'img/'.$favicon;
-	if (preg_match('/^http/i', $favicon)) {
-		$href = $favicon;
-	}
-	$head .= '<link rel="icon" href="'.$href.'">'."\n";
+	$head .= '<link rel="icon" href="'.dol_escape_htmltag($favicon).'">'."\n";
 }
 
 print top_htmlhead_sellyoursaas($head, $titleofpage, 0, 0, $arrayofjs, array(), 0, $disablenofollow);

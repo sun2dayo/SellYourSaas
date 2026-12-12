@@ -39,6 +39,46 @@ define('DOL_APPLICATION_TITLE', 'MyAccount');
 
 // Functions
 
+if (! function_exists("sellyoursaasGetFaviconUrl")) {
+	/**
+	 * Return the URL of the favicon of the customer dashboard pages.
+	 * SELLYOURSAAS_MYACCOUNT_FAVICON_URL wins over MAIN_FAVICON_URL, so the dashboard can use another icon than the backoffice.
+	 * The value can be an absolute URL, a path relative to the dashboard root (with a /) or a file name searched into img/.
+	 *
+	 * @return	string		URL of the favicon ('' if none)
+	 */
+	function sellyoursaasGetFaviconUrl()
+	{
+		$favicon = getDolGlobalString('SELLYOURSAAS_MYACCOUNT_FAVICON_URL', getDolGlobalString('MAIN_FAVICON_URL'));
+		if ($favicon === '') {
+			$favicon = getDomainFromURL($_SERVER['SERVER_NAME'], 0);
+			if ($favicon !== '' && ! preg_match('/\.(png|jpg)$/', $favicon)) {
+				$favicon .= '.png';
+			}
+		}
+		if ($favicon === '' || preg_match('/^(https?:)?\/\//i', $favicon) || strpos($favicon, '/') !== false) {
+			return $favicon;
+		}
+		return 'img/'.$favicon;
+	}
+}
+
+if (! function_exists("sellyoursaasGetAssetVersion")) {
+	/**
+	 * Return the value of the version parameter added to css and js links of the customer dashboard.
+	 * It changes with the application version (so browsers reload files after an upgrade) but does not disclose it.
+	 *
+	 * @return	string		Opaque version token
+	 */
+	function sellyoursaasGetAssetVersion()
+	{
+		global $conf, $dolibarr_main_instance_unique_id;
+
+		$salt = (string) (empty($dolibarr_main_instance_unique_id) ? (empty($conf->file->instance_unique_id) ? '' : $conf->file->instance_unique_id) : $dolibarr_main_instance_unique_id);
+		return substr(md5('sellyoursaas-assets|'.DOL_VERSION.'|'.$salt), 0, 10);
+	}
+}
+
 if (! function_exists("llxHeader")) {
 	/**
 	 *	Show HTML header HTML + BODY + Top menu + left menu + DIV
@@ -210,7 +250,7 @@ function top_htmlhead_sellyoursaas($head, $title = '', $disablejs = 0, $disableh
 			$hookmanager = new HookManager($db);
 		}
 
-		$ext = 'layout='.$conf->browser->layout.'&amp;version='.urlencode(DOL_VERSION);
+		$ext = 'layout='.$conf->browser->layout.'&amp;version='.urlencode(sellyoursaasGetAssetVersion());
 
 		print "<head>\n";
 
@@ -222,25 +262,14 @@ function top_htmlhead_sellyoursaas($head, $title = '', $disablejs = 0, $disableh
 		print '<meta charset="utf-8">'."\n";
 		print '<meta name="robots" content="'.($disablenoindex ? 'index' : 'noindex').($disablenofollow ? ',follow' : ',nofollow').'">'."\n"; // Do not index
 		print '<meta name="viewport" content="width=device-width, initial-scale=1.0">'."\n";	// Scale for mobile device
-		print '<meta name="author" content="Dolibarr Development Team">'."\n";
 		print '<meta name="anti-csrf-token" content="'.newToken().'">'."\n";
 		if (getDolGlobalInt('MAIN_FEATURES_LEVEL')) {
 			print '<meta name="MAIN_FEATURES_LEVEL" content="'.getDolGlobalInt('MAIN_FEATURES_LEVEL').'">'."\n";
 		}
 		// Favicon. Note, even if we remove this meta, the browser and android webview try to find a favicon.ico
-		$favicon = getDomainFromURL($_SERVER['SERVER_NAME'], 0);
-		if (! preg_match('/\.(png|jpg)$/', $favicon)) {
-			$favicon.='.png';
-		}
-		if (getDolGlobalString('MAIN_FAVICON_URL')) {
-			$favicon = getDolGlobalString('MAIN_FAVICON_URL');
-		}
+		$favicon = sellyoursaasGetFaviconUrl();
 		if ($favicon && empty($conf->dol_use_jmobile)) {
-			$href = 'img/'.$favicon;
-			if (preg_match('/^http/i', $favicon)) {
-				$href = $favicon;
-			}
-			print '<link rel="shortcut icon" type="image/x-icon" href="'.$href.'">'."\n";
+			print '<link rel="shortcut icon" href="'.dol_escape_htmltag($favicon).'">'."\n";
 		}
 
 		// Displays title
@@ -263,7 +292,7 @@ function top_htmlhead_sellyoursaas($head, $title = '', $disablejs = 0, $disableh
 
 		//$ext='';
 		//if (! empty($conf->dol_use_jmobile)) $ext='version='.urlencode(DOL_VERSION);
-		$ext='version='.urlencode(DOL_VERSION);
+		$ext='version='.urlencode(sellyoursaasGetAssetVersion());
 		if (GETPOST('version', 'int')) {
 			$ext='version='.GETPOST('version', 'int');	// useful to force no cache on css/js
 		}
@@ -328,7 +357,7 @@ function top_htmlhead_sellyoursaas($head, $title = '', $disablejs = 0, $disableh
 			print '<link rel="stylesheet" type="text/css" href="'.DOL_URL_ROOT.'/theme/common/fontawesome-5/css/v4-shims.min.css'.($ext ? '?'.$ext : '').'">'."\n";
 		}
 
-		print '<!-- Includes CSS for Dolibarr theme -->'."\n";
+		print '<!-- Includes CSS for theme -->'."\n";
 		// Output style sheets (optioncss='print' or ''). Note: $conf->css looks like '/theme/eldy/style.css.php'
 		$themepath='styles.css.php';
 		$themeparam='';
@@ -431,13 +460,13 @@ function top_htmlhead_sellyoursaas($head, $title = '', $disablejs = 0, $disableh
 					$enablebrowsernotif = false;
 				}
 				if ($enablebrowsernotif) {
-					print '<!-- Includes JS of Dolibarr (browser layout = '.$conf->browser->layout.')-->'."\n";
+					print '<!-- Includes JS of application (browser layout = '.$conf->browser->layout.')-->'."\n";
 					print '<script src="'.DOL_URL_ROOT.'/core/js/lib_notification.js.php'.($ext ? '?'.$ext : '').'"></script>'."\n";
 				}
 			}
 
 			// Global js function
-			print '<!-- Includes JS of Dolibarr -->'."\n";
+			print '<!-- Includes JS of application -->'."\n";
 			print '<script src="'.DOL_URL_ROOT.'/core/js/lib_head.js.php?lang='.$langs->defaultlang.($ext ? '&'.$ext : '').'"></script>'."\n";
 			print '<script src="'.DOL_URL_ROOT.'/core/js/lib_foot.js.php?lang='.$langs->defaultlang.($ext ? '&'.$ext : '').'"></script>'."\n";
 

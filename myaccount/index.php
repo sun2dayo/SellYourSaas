@@ -2855,28 +2855,18 @@ if ($welcomecid > 0) {
 }
 //var_dump($listofcontractid);
 
-$favicon=getDomainFromURL($_SERVER['SERVER_NAME'], 0);
-if (! preg_match('/\.(png|jpg)$/', $favicon)) {
-	$favicon.='.png';
-}
-if (getDolGlobalString('MAIN_FAVICON_URL')) {
-	$favicon=getDolGlobalString('MAIN_FAVICON_URL');
-}
+$favicon=sellyoursaasGetFaviconUrl();
 
 $arrayofcss = array();
 // Javascript code on logon page only to detect user tz, dst_observed, dst_first, dst_second
 $arrayofjs=array(
-	'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(DOL_VERSION))
+	'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(sellyoursaasGetAssetVersion()))
 );
 
 
 $head = '';
 if ($favicon) {
-	$hreffavicon = 'img/'.$favicon;
-	if (preg_match('/^http/i', $favicon)) {
-		$hreffavicon = $favicon;
-	}
-	$head.='<link rel="icon" href="'.$hreffavicon.'">'."\n";
+	$head.='<link rel="icon" href="'.dol_escape_htmltag($favicon).'">'."\n";
 }
 $head.='<!-- Bootstrap core CSS -->
 <link href="dist/css/bootstrap.css" type="text/css" rel="stylesheet">

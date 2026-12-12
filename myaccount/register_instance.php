@@ -1808,21 +1808,11 @@ if (is_object($contract->thirdparty)) {
 $conf->dol_hide_topmenu = 1;
 $conf->dol_hide_leftmenu = 1;
 
-$favicon=getDomainFromURL($_SERVER['SERVER_NAME'], 0);
-if (! preg_match('/\.(png|jpg)$/', $favicon)) {
-	$favicon.='.png';
-}
-if (getDolGlobalString('MAIN_FAVICON_URL')) {
-	$favicon=getDolGlobalString('MAIN_FAVICON_URL');
-}
+$favicon=sellyoursaasGetFaviconUrl();
 
 $head = '';
 if ($favicon) {
-	$hreffavicon = 'img/'.$favicon;
-	if (preg_match('/^http/i', $favicon)) {
-		$hreffavicon = $favicon;
-	}
-	$head.='<link rel="icon" href="'.$hreffavicon.'">'."\n";
+	$head.='<link rel="icon" href="'.dol_escape_htmltag($favicon).'">'."\n";
 }
 $head .= '<!-- Bootstrap core CSS -->';
 $head .= '<link href="dist/css/bootstrap.css" type="text/css" rel="stylesheet">';

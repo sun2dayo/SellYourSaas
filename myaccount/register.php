@@ -290,21 +290,11 @@ $form = new Form($db);
 $conf->dol_hide_topmenu = 1;
 $conf->dol_hide_leftmenu = 1;
 
-$favicon=getDomainFromURL($_SERVER['SERVER_NAME'], 0);
-if (! preg_match('/\.(png|jpg)$/', $favicon)) {
-	$favicon.='.png';
-}
-if (getDolGlobalString('MAIN_FAVICON_URL')) {
-	$favicon=getDolGlobalString('MAIN_FAVICON_URL');
-}
+$favicon=sellyoursaasGetFaviconUrl();
 
 $head = '';
 if ($favicon) {
-	$href = 'img/'.$favicon;
-	if (preg_match('/^http/i', $favicon)) {
-		$href = $favicon;
-	}
-	$head.='<link rel="icon" href="'.$href.'">'."\n";
+	$head.='<link rel="icon" href="'.dol_escape_htmltag($favicon).'">'."\n";
 }
 $head .= '<!-- Bootstrap core CSS -->'."\n";
 $head .= '<link href="dist/css/bootstrap.css" type="text/css" rel="stylesheet">'."\n";
@@ -317,12 +307,12 @@ if (getDolGlobalString('SELLYOURSAAS_GOOGLE_RECAPTCHA_ON')) {
 // Javascript code on logon page only to detect user tz, dst_observed, dst_first, dst_second
 if ((float) DOL_VERSION <= 19) {
 	$arrayofjs=array(
-		'/includes/jstz/jstz.min.js'.(empty($conf->dol_use_jmobile)?'':'?version='.urlencode(DOL_VERSION)),
-		'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(DOL_VERSION))
+		'/includes/jstz/jstz.min.js'.(empty($conf->dol_use_jmobile)?'':'?version='.urlencode(sellyoursaasGetAssetVersion())),
+		'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(sellyoursaasGetAssetVersion()))
 	);
 } else {
 	$arrayofjs=array(
-		'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(DOL_VERSION))
+		'/core/js/dst.js'.(empty($conf->dol_use_jmobile) ? '' : '?version='.urlencode(sellyoursaasGetAssetVersion()))
 	);
 }
 
