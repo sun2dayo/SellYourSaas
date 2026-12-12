@@ -171,6 +171,9 @@ if (empty($linklogo)) {               // Show main logo of Cloud service
 	} else {
 		$linklogo=DOL_URL_ROOT.'/theme/common/login_logo.png';
 	}
+	if (sellyoursaasGetLogoUrl()) {
+		$linklogo = sellyoursaasGetLogoUrl();
+	}
 }
 
 if (!GETPOSTINT('noheader')) {
@@ -463,7 +466,6 @@ if ($forgetpasslink || $helpcenterlink) {
 </form>
 
 
-<!-- authentication mode = <?php echo $main_authentication ?> -->
 <!-- cookie name used for this session = <?php echo $session_name ?> -->
 <!-- urlfrom in this session = <?php echo isset($_SESSION["urlfrom"]) ? $_SESSION["urlfrom"] : ''; ?> -->
 

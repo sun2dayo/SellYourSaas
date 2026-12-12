@@ -1877,6 +1877,9 @@ llxHeader($head, $title, '', '', 0, 0, array(), array('../dist/css/myaccount.css
 					$linklogo=DOL_URL_ROOT.'/viewimage.php?cache=1&modulepart=mycompany&file='.urlencode('logos/' . getDolGlobalString($constlogo));
 				}
 			}
+			if (sellyoursaasGetLogoUrl()) {
+				$linklogo = sellyoursaasGetLogoUrl();
+			}
 			if (empty($linklogo)) {
 				$linklogo = DOL_URL_ROOT.'/viewimage.php?modulepart=mycompany&file='.urlencode('logos/thumbs/'.getDolGlobalString('SELLYOURSAAS_LOGO_SMALL', 'notdefined.png'));
 			}

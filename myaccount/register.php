@@ -427,6 +427,9 @@ if ($reshook == 0) {
 			} else {
 				$linklogo=DOL_URL_ROOT.'/theme/login_logo.png';
 			}
+			if (sellyoursaasGetLogoUrl()) {
+				$linklogo = sellyoursaasGetLogoUrl();
+			}
 		}
 
 		if (!GETPOSTINT('noheader')) {

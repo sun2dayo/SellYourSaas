@@ -63,6 +63,20 @@ if (! function_exists("sellyoursaasGetFaviconUrl")) {
 	}
 }
 
+if (! function_exists("sellyoursaasGetLogoUrl")) {
+	/**
+	 * Return the URL of the main logo of the public pages of the customer dashboard, if one is forced.
+	 * SELLYOURSAAS_MYACCOUNT_LOGO_URL (absolute URL or path relative to the dashboard root) replaces the logo found
+	 * from SELLYOURSAAS_LOGO* constants or the default theme logo. A partner logo is still shown first.
+	 *
+	 * @return	string		URL of the logo, escaped for an HTML attribute ('' if no logo is forced)
+	 */
+	function sellyoursaasGetLogoUrl()
+	{
+		return dol_escape_htmltag(getDolGlobalString('SELLYOURSAAS_MYACCOUNT_LOGO_URL'));
+	}
+}
+
 if (! function_exists("sellyoursaasGetAssetVersion")) {
 	/**
 	 * Return the value of the version parameter added to css and js links of the customer dashboard.
