@@ -4995,6 +4995,11 @@ class SellYourSaasUtils
 				$commandurl.= '&'.str_replace(array(' ', '&'), '£', $websitenamedeploy); 			// Param 47 in .sh
 				$commandurl.= '&'.str_replace(array(' ', '&'), '£', $tmppackage->srccliafterpaid); 	// Param 48 in .sh src for cli after paid
 				$commandurl.= '&'.str_replace(array(' ', '&'), '£', $tmppackage->srccliafterdeployoption); 	// Param 49 in .sh src for cli after deploy option
+				if ($remoteaction == 'backup') {
+					// Param 50, only for backup: who asked and why ($comment), so that a backupcommand on the remote agent can
+					// label the copy. Signed with the rest of the message. Older agents ignore it.
+					$commandurl.= '&'.str_replace(array(' ', '&', "\r", "\n", "\t"), '£', dol_trunc(dol_string_nohtmltag((string) $comment), 200, 'right', 'UTF-8', 1));
+				}
 				//$outputfile = $conf->sellyoursaas->dir_temp.'/action-'.$remoteaction.'-'.dol_getmypid().'.out';
 
 				// Add a signature of message at end of message

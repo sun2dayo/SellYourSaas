@@ -17,6 +17,7 @@ $signature_key = '';
 $dnsserver = '';
 $instanceserver = '';
 $backupdir = '';
+$backupcommand = '';	// Optional: command run for the backup action instead of backup_instance.php (see below)
 $dolibarrdir = '';
 
 // Read /etc/sellyoursaas.conf file
@@ -40,6 +41,9 @@ if ($fp) {
 		}
 		if ($tmpline[0] == 'backupdir') {
 			$backupdir = $tmpline[1];
+		}
+		if ($tmpline[0] == 'backupcommand') {
+			$backupcommand = trim(implode('=', array_slice($tmpline, 1)));
 		}
 		if ($tmpline[0] == 'dolibarrdir') {
 			$dolibarrdir = $tmpline[1];
@@ -203,6 +207,39 @@ if (in_array($tmparray[0], array('rename', 'suspend', 'suspendmaintenance', 'sus
 	http_response_code($httpresponse);
 
 	print 'action_suspend_unsuspend.sh for action '.$tmparray[0].' on '.$paramarray[2].' '.$paramarray[3].' return '.$return_var.", so remote agent returns http code ".$httpresponse."\n";
+
+	exit();
+}
+
+// With backupcommand=<command> in /etc/sellyoursaas.conf, the backup action runs
+//   <command> <osusername> --comment <comment of the master>
+// as root instead of backup_instance.php (rsync and mysqldump over ssh into the instance account). Use it when the
+// server already has its own backup system: the master only asks "backup instance X", no key is needed in the jails.
+// The command exit code becomes the http code (550 + code, 200 when 0), as for backup_instance.php.
+if (in_array($tmparray[0], array('backup')) && $backupcommand !== '') {
+	$backupcomment = (count($paramarray) >= 50) ? str_replace('£', ' ', (string) $paramarray[48]) : '';
+	$cmdparts = preg_split('/\s+/', $backupcommand);
+	if (!preg_match('/^osu[a-z0-9]+$/', $osusername) || empty($cmdparts[0]) || !is_executable($cmdparts[0])) {
+		fwrite($fh, date('Y-m-d H:i:s').' backupcommand not executable or bad instance account: '.$cmdparts[0]."\n");
+		fclose($fh);
+		http_response_code(550);
+		print 'backupcommand is not executable or the instance account is not valid'."\n";
+		exit();
+	}
+	$cmd = implode(' ', array_map('escapeshellarg', $cmdparts)).' '.escapeshellarg($osusername).' --comment '.escapeshellarg($backupcomment);
+	fwrite($fh, date('Y-m-d H:i:s').' '.$backupcommand.' '.$osusername." --comment ...\n");
+	exec($cmd.' 2>&1', $output, $return_var);
+	fwrite($fh, date('Y-m-d H:i:s').' return = '.$return_var."\n");
+	fwrite($fh, date('Y-m-d H:i:s').' '.join("\n", $output)."\n");
+	fclose($fh);
+
+	$httpresponse = 550 + ($return_var < 50 ? $return_var : 0);
+	if ($return_var == 0) {
+		$httpresponse = 200;
+	}
+	http_response_code($httpresponse);
+
+	print 'backupcommand for action '.$tmparray[0].' on '.$paramarray[2].'.'.$paramarray[3].' return '.$return_var.", so remote agent returns http code ".$httpresponse."\n";
 
 	exit();
 }
